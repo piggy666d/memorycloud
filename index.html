@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>記憶雲維護日誌</title>
+<style>
+  :root{
+    --bg:#050814; --bg2:#0a1024; --panel:#0e1630; --panel2:#121c3d;
+    --line:#1e2c55; --txt:#c9d6f2; --dim:#6f83b8;
+    --accent:#5ec8ff; --accent2:#8a7bff; --warn:#ff7a9c;
+    --glow:0 0 12px rgba(94,200,255,.25);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--bg);color:var(--txt);font-family:"Noto Serif TC","Songti SC",serif;line-height:1.8}
+  body{
+    background:
+      radial-gradient(1200px 600px at 80% -10%, rgba(94,200,255,.08), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, rgba(138,123,255,.08), transparent 60%),
+      var(--bg);
+    min-height:100vh;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:999;opacity:.06;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  }
+  a{color:var(--accent);text-decoration:none;border-bottom:1px dotted var(--accent)}
+  a:hover{color:#fff;text-shadow:var(--glow)}
+  .wrap{max-width:960px;margin:0 auto;padding:24px 18px 80px}
+
+  header{border-bottom:1px solid var(--line);padding:22px 0 14px;margin-bottom:22px}
+  header h1{font-size:1.9rem;letter-spacing:.15em;color:#eaf3ff;font-weight:600}
+  header h1 .dot{color:var(--accent)}
+  header .sub{color:var(--dim);font-size:.9rem;margin-top:6px;letter-spacing:.1em}
+  nav{margin-top:14px;display:flex;flex-wrap:wrap;gap:14px;font-size:.95rem}
+  nav a{border-bottom:none;color:var(--dim)}
+  nav a.active{color:var(--accent)}
+
+  .grid{display:grid;grid-template-columns:1fr 260px;gap:22px}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:18px 20px}
+  .panel h2{font-size:1.15rem;color:#eaf3ff;margin-bottom:12px;border-left:3px solid var(--accent);padding-left:10px}
+  .side .panel{margin-bottom:18px}
+  .side ul{list-style:none}
+  .side li{padding:6px 0;border-bottom:1px dashed var(--line);font-size:.92rem}
+
+  .post-item{padding:14px 0;border-bottom:1px dashed var(--line)}
+  .post-item .title{font-size:1.1rem;color:#eaf3ff}
+  .post-item .meta{color:var(--dim);font-size:.85rem;margin:4px 0}
+  .post-item .excerpt{color:var(--txt);font-size:.95rem}
+
+  article.post h2{font-size:1.5rem;color:#eaf3ff;margin-bottom:6px}
+  article.post .meta{color:var(--dim);font-size:.88rem;margin-bottom:18px}
+  article.post p{margin:12px 0}
+  .nav-btns{display:flex;justify-content:space-between;margin:26px 0 18px;flex-wrap:wrap;gap:10px}
+  .nav-btns a{background:var(--panel2);padding:8px 14px;border-radius:4px;border:1px solid var(--line)}
+
+  .clue{color:var(--accent2);cursor:pointer;border-bottom:1px dashed var(--accent2);}
+  .clue:hover{color:#fff}
+  /* 不變色、無底線的隱藏鏈接（006「場景」→ 密室） */
+  .plain-link{color:inherit;cursor:pointer;border-bottom:none;}
+  .plain-link:hover{color:inherit;text-shadow:none;}
+  .clue-reveal{display:none;background:rgba(138,123,255,.12);border-left:2px solid var(--accent2);padding:8px 12px;margin:8px 0;font-size:.92rem;color:#dcd4ff}
+  .clue-reveal.show{display:block}
+
+  figure{margin:18px 0;text-align:center}
+  figure .imgbox{
+    width:100%;max-width:420px;height:220px;margin:0 auto;
+    background:linear-gradient(135deg,#10204a,#0a1430);
+    border:1px solid var(--line);border-radius:4px;
+    display:flex;align-items:center;justify-content:center;color:var(--dim);
+    cursor:pointer;position:relative;overflow:hidden;
+  }
+  figure .imgbox::after{content:"［點擊放大］";position:absolute;bottom:8px;right:10px;font-size:.75rem;color:var(--dim)}
+  figure .imgbox img{width:100%;height:100%;object-fit:cover;display:block}
+  figure .imgbox.has-img{height:auto;min-height:220px}
+  figure .imgbox.has-img img{height:auto}
+  figure figcaption{font-size:.85rem;color:var(--dim);margin-top:8px}
+
+  .poem{background:var(--panel2);border-left:2px solid var(--accent2);padding:14px 18px;margin:14px 0;border-radius:4px;line-height:2.1;letter-spacing:.05em}
+
+  .comments{margin-top:28px}
+  .comment{padding:12px;border:1px solid var(--line);border-radius:4px;background:var(--panel2);margin-bottom:10px;font-size:.93rem}
+  .comment .who{color:var(--accent);font-size:.88rem}
+  .comment .when{color:var(--dim);font-size:.8rem;margin-left:8px}
+  .comment.hint .who{color:var(--warn)}
+  .comment .body{margin-top:6px}
+
+  .buddy{padding:14px;border:1px solid var(--line);border-radius:4px;margin-bottom:12px;background:var(--panel2)}
+  .buddy .name{color:#eaf3ff;font-size:1.05rem}
+  .buddy .role{color:var(--dim);font-size:.85rem;margin-left:8px}
+  .buddy p{color:var(--txt);font-size:.92rem;margin-top:6px}
+
+  .guest-form{margin:16px 0;display:flex;flex-direction:column;gap:10px}
+  .guest-form input,.guest-form textarea{background:var(--bg2);border:1px solid var(--line);color:var(--txt);padding:10px;border-radius:4px;font-family:inherit}
+  .guest-form button{background:var(--accent);color:#04121f;border:none;padding:10px 18px;border-radius:4px;cursor:pointer;font-weight:600;align-self:flex-start}
+
+  .lock{margin:18px 0;padding:14px;border:1px dashed var(--accent2);border-radius:4px;background:rgba(138,123,255,.06)}
+  .lock input{background:var(--bg2);border:1px solid var(--line);color:var(--txt);padding:8px 12px;border-radius:4px;width:200px}
+  .lock button{background:var(--accent2);color:#fff;border:none;padding:8px 14px;border-radius:4px;cursor:pointer;margin-left:8px}
+  .lock .ok{color:#7ef0b0;margin-top:8px;display:none}
+  .lock .bad{color:var(--warn);margin-top:8px;display:none}
+
+  .secret{border:1px solid var(--warn);background:rgba(255,122,156,.06)}
+  .secret h2{color:var(--warn);border-left-color:var(--warn)}
+
+  #boot{position:fixed;inset:0;background:#03050d;z-index:2000;display:flex;align-items:center;justify-content:center;padding:24px;transition:opacity .8s}
+  #boot.hide{opacity:0;pointer-events:none}
+  .boot-box{max-width:560px;width:100%;font-family:"Courier New",monospace;color:var(--accent);font-size:.95rem;line-height:2}
+  .boot-box .dim{color:var(--dim)}
+  .boot-box .warn{color:var(--warn)}
+  .boot-skip{margin-top:24px;display:inline-block;color:var(--dim);cursor:pointer;font-size:.85rem;border-bottom:1px dotted var(--dim)}
+
+  .lore h3{color:#eaf3ff;margin:16px 0 6px;font-size:1.05rem;border-left:2px solid var(--accent2);padding-left:8px}
+  .lore p{font-size:.95rem;margin:8px 0}
+  .lore .fact{background:var(--panel2);border-left:2px solid var(--line);padding:10px 14px;margin:10px 0;border-radius:4px;font-size:.93rem}
+  .timeline{list-style:none;margin:10px 0}
+  .timeline li{padding:8px 0;border-bottom:1px dashed var(--line);display:flex;gap:14px}
+  .timeline .yr{color:var(--accent);min-width:90px;font-family:"Courier New",monospace}
+
+  .lightbox{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;z-index:1000;padding:20px}
+  .lightbox.show{display:flex}
+  .lightbox .big{max-width:90vw;max-height:85vh;border:1px solid var(--line);border-radius:4px;background:#0a1430;color:var(--dim);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px;position:relative}
+  .lightbox .big img{max-width:100%;max-height:75vh;border-radius:4px;display:block}
+  .lightbox .big .lb-caption{margin-top:12px;color:var(--dim);font-size:.9rem}
+  .lightbox .close{position:absolute;top:14px;right:18px;color:#fff;cursor:pointer;font-size:1.6rem}
+  .lightbox .hidden-mark{position:absolute;bottom:14px;left:18px;color:var(--warn);font-size:.85rem;display:none}
+
+  footer{margin-top:50px;text-align:center;color:var(--dim);font-size:.82rem;border-top:1px solid var(--line);padding-top:18px}
+  .page{display:none}
+  .page.active{display:block}
+</style>
+</head>
+<body>
+
+<!-- ===== 開場 enter.html（黑屏打字） ===== -->
+<div id="boot">
+  <div class="boot-box">
+    <div id="bootText"></div>
+    <span class="boot-skip" id="bootSkip">[ 略過 ]</span>
+  </div>
+</div>
+
+<div class="wrap">
+
+<header>
+  <h1>記憶雲維護日誌<span class="dot"> _</span></h1>
+  <div class="sub">MAINTENANCE LOG · EST.2226</div>
+  <nav id="nav">
+    <a href="#" data-page="home" class="active">首頁</a>
+    <a href="#" data-page="intro">記憶雲</a>
+    <a href="#" data-page="friend">好友</a>
+    <a href="#" data-page="guestbook">留言板 / 業務諮詢</a>
+  </nav>
+</header>
+
+<div class="grid">
+<main>
+
+  <!-- ===== 首頁 index ===== -->
+  <section class="page active" id="home">
+    <div class="panel">
+      <h2>作者簡介</h2>
+      <p>你好，我是記憶雲廣場的維護師。剛結束學習生涯，開始上班。這裡是我的工作日誌，但也接受委託人咨詢。</p>
+    </div>
+    <div class="panel" style="margin-top:18px">
+      <h2>日記列表（14 篇）</h2>
+      <div style="margin-bottom:14px;display:flex;gap:10px;align-items:center;font-size:.88rem">
+        <span style="color:var(--dim)">排序：</span>
+        <button id="sortAsc" style="background:var(--accent);color:#04121f;border:none;padding:5px 14px;border-radius:4px;cursor:pointer;font-weight:600">正序（001 → 014）</button>
+        <button id="sortDesc" style="background:var(--panel2);color:var(--txt);border:1px solid var(--line);padding:5px 14px;border-radius:4px;cursor:pointer">倒序（014 → 001）</button>
+      </div>
+      <div id="postList"></div>
+    </div>
+  </section>
+
+  <!-- ===== 日記 001 ===== -->
+  <section class="page" id="post1">
+    <article class="post panel">
+      <h2>【001】全新搬磚副本開啓🌟</h2>
+      <div class="meta">日期：2226.03.01</div>
+      <p>終於結束苦逼的學習生涯，開始上班！</p>
+      <p>今天和上司同事第一次見面，還不錯。上司甩了一堆文件給我，讓我沒事就背下來，之後可能會用到。唉，怎麽還要學……</p>
+      <p>我表面卻非常淡定且認真，但我的大腦 CUP 快燒了，内心一直狂喊：好多東西，怎麽可能背下來……怎麼會這麽多、這麽長。</p>
+      <p>而且下午就開始問我問題了……惡魔……QAQ</p>
+      <p>今日目標：活著下班。</p>
+      <p>不過第一天，我還是很好的保持了新人的體面。😊</p>
+      <div class="nav-btns">
+        <a href="#" data-page="home">← 返回首頁</a>
+        <a href="#" data-page="post2">下一篇：第一次真正進入廣場維護區 →</a>
+      </div>
+      <div class="comments">
+        <h2>留言（3）</h2>
+        <div class="comment">
+          <div class="who">雲雀 <span class="when">2226.03.01 18:20</span></div>
+          <div class="body">歡迎！第一天就好厲害，保持體面太難了😭</div>
+        </div>
+        <div class="comment hint">
+          <div class="who">巡邏員_7f <span class="when">2226.03.01 19:02</span></div>
+          <div class="body">文件要背熟。尤其是第 7 條，別以為是例行公事。</div>
+        </div>
+        <div class="comment">
+          <div class="who">路人甲 <span class="when">2226.03.01 21:11</span></div>
+          <div class="body">新人加油，活著下班哈哈哈</div>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <!-- ===== 日記 002 ===== -->
+  <section class="page" id="post2">
+    <article class="post panel">
+      <h2>【002】第一次真正進入廣場維護區</h2>
+      <div class="meta">日期：2226.03.02</div>
+      <p>今天被上司帶去記憶雲廣場了，第一次進入真正的廣場維護區，除了規模以外，和學校的模擬維護區區別也不大嘛。</p>
+      <p>但是還是有點手忙脚亂。😫</p>
+      <figure>
+        <div class="imgbox has-img" data-mark=><img src="https://aka.doubaocdn.com/s/up0sJw3p9z" alt="廣場預覽"></div>
+        <figcaption>圖 1：記憶雲廣場</figcaption>
+      </figure>
+      <div class="nav-btns">
+        <a href="#" data-page="post1">← 上一篇：全新搬磚副本</a>
+        <a href="#" data-page="post3">下一篇：上手 →</a>
+      </div>
+      <div class="comments">
+        <h2>留言（1）</h2>
+        <div class="comment">
+          <div class="who">雲雀 <span class="when">2226.03.02 12:00</span></div>
+          <div class="body">第一次進去都會慌，已經很棒啦！</div>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <!-- ===== 日記 003 ===== -->
+  <section class="page" id="post3">
+    <article class="post panel">
+      <h2>【003】上手</h2>
+      <div class="meta">日期：2226.03.03</div>
+      <p>經過昨天一天的實踐，今天很快就上手了！不愧是我！😄</p>
+      <div class="nav-btns">
+        <a href="#" data-page="post2">← 上一篇：第一次真正進入廣場維護區</a>
+        <a href="#" data-page="post4">下一篇：第一次一個人來 →</a>
+      </div>
+      <div class="comments">
+        <h2>留言（1）</h2>
+        <div class="comment">
+          <div class="who">雲雀 <span class="when">2226.03.03 17:30</span></div>
+          <div class="body">不愧是白白！！！</div>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <!-- ===== 日記 004 ===== -->
+  <section class="page" id="post4">
+    <article class="post panel">
+      <h2>【004】第一次一個人來維護區</h2>
+      <div class="meta">日期：2226.03.05</div>
+      <p>今天我第一次一個人來維護區，説實話，有點緊張。</p>
+      <div class="nav-btns">
+        <a href="#" data-page="post3">← 上一篇：上手</a>
+        <a href="#" data-page="post5">下一篇：不屬於我的記憶 →</a>
+      </div>
+      <div class="comments">
+        <h2>留言（0）</h2>
+      </div>
+    </article>
+  </section>
+
+  <!-- ===== 日記 005 ===== -->
+  <section class="page" id="post5">
+    <article class="post panel">
+      <h2>【005】不屬於我的記憶</h2>
+      <div class="meta">日期：2226.03.08</div>
+      <p>今天發生了奇怪的事情，明明只是像平常一樣觀測巡邏，但卻好頭暈，而且腦海上閃過不屬於我的記憶。😨可是我查過了，沒有誤觸按鈕，周圍的雲都沒有變化。😮‍💨和上司說會不會被駡啊！😭</p>
+      <div class="nav-btns">
+        <a href="#" data-page="post4">← 上一篇：第一次一個人</a>
+        <a href="#" data-page="post6">下一篇：奇怪的雲 →</a>
+      </div>
+      <div class="comments">
+        <h2>留言（2）</h2>
+        <div class="comment">
+          <div class="who">雲雀 <span class="when">2226.03.08 20:00</span></div>
+          <div class="body">頭暈是不是太累了？要休息啊！</div>
+        </div>
+        <div class="comment hint">
+          <div class="who">匿名_H7 <span class="when">2226.03.08 23:41</span></div>
+          <div class="body">別跟上司說！</div>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <!-- ===== 日記 006 ===== -->
+  <section class="page" id="post6">
+    <article class="post panel">
+      <h2>【006】奇怪的雲</h2>
+      <div class="meta">日期：2226.03.09</div>
+      <p>今天我再一次去了昨天發生奇怪事情的地方。四處張望探查，發現有一朵記憶雲一直不近不遠的跟著我，當我靠近它時，只感覺到一陣眩暈，於是我立刻就跑開了，跑得踉踉蹌蹌的。</p>
+      <p>後來我通過工作機器找到那朵記憶雲，當我透過維護師權限查看時，我看到的<a href="#" class="plain-link" data-page="room">場景</a>熟悉又陌生。這是一個患病小孩的記憶：在一個沒有窗戶的房間裏，有一面墻嵌著單向玻璃，另一側是緊閉的、沒有把手的門；有四個孩子圍坐在桌子前，嘴裏在念叨著什麽。聽著好熟悉，像是一首童謠。</p>
+      <div class="poem">
+        第七扇門人影少<br>
+        夜夜哭聲又一年<br>
+        數級臺階通地宮<br>
+        燈影搖曳照舊地<br>
+        重重影子躲床下<br>
+        根根暗綫埋得密<br>
+        七下聲響蕩滿室
+      </div>
+      <p>畫面中的人我完全不認識；但場景卻好像有印象，大概是我小時候去過的地方吧；畫面中發生的事情給我熟悉的感覺，只是我記不清了。</p>
+      <div class="nav-btns">
+        <a href="#" data-page="post5">← 上一篇：不屬於我的記憶</a>
+        <a href="#" data-page="post7">下一篇：排班又到我了 →</a>
+      </div>
+      <div class="comments">
+        <h2>留言（2）</h2>
+        <div class="comment hint">
+          <div class="who">匿名_H7 <span class="when">2226.03.09 22:10</span></div>
+          <div class="body">童謠啊</div>
+        </div>
+        <div class="comment">
+          <div class="who">雲雀 <span class="when">2226.03.09 09:00</span></div>
+          <div class="body">看起來好壓抑……別嚇自己啦</div>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <!-- ===== 日記 007 ===== -->
+  <section class="page" id="post7">
+    <article class="post panel">
+      <h2>【007】排班又到我了</h2>
+      <div class="meta">日期：2226.03.15</div>
+      <p>自從上次接觸到那朵奇怪的雲后，我已經很多天沒有去過維護區了。旁敲側擊的問了同事，大家都沒有這種狀況啊。😮‍💨今天排班剛好到我，只能硬著頭皮去了，希望不會出什麽事吧……</p>
+      <div class="nav-btns">
+        <a href="#" data-page="post6">← 上一篇：奇怪的雲</a>
+        <a href="#" data-page="post8">下一篇：廣播？ →</a>
+      </div>
+      <div class="comments">
+        <h2>留言（1）</h2>
+        <div class="comment">
+          <div class="who">雲雀 <span class="when">2226.03.15 13:00</span></div>
+          <div class="body">加油，平安下班！</div>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <!-- ===== 日記 008 ===== -->
+  <section class="page" id="post8">
+    <article class="post panel">
+      <h2>【008】廣播？</h2>
+      <div class="meta">日期：2226.03.19</div>
+      <p>連續去了幾天都平安無事，還以爲就只是意外。</p>
+      <p>但是今天我又遇到奇怪的雲，而且竟然不用設備就能聽到雲裏的聲音。仔細聽了下，是碼頭廣播員的記憶：他坐在小小的廣播室内，對著話筒道，「第七碼頭，末班船次應于晚上6點前進入碼頭。第七碼頭，末班船次應于晚上6點前進入碼頭。」但如果看他播報的畫面，可以看到廣播稿還有一行字「<a href="#" class="plain-link" data-page="dock">七點</a>后船次取消。」只是不知爲什麽他并未播報這句話。</p>
+      <div class="nav-btns">
+        <a href="#" data-page="post7">← 上一篇：排班又到我了</a>
+        <a href="#" data-page="post9">下一篇：糖果店的黑貓 →</a>
+      </div>
+      <div class="comments">
+        <h2>留言（2）</h2>
+        <div class="comment hint">
+          <div class="who">匿名_H7 <span class="when">2226.03.19 23:50</span></div>
+          <div class="body">？？？</div>
+        </div>
+        <div class="comment">
+          <div class="who">路人甲 <span class="when">2226.03.20 08:00</span></div>
+          <div class="body">碼頭？我們這還有碼頭嗎？</div>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <!-- ===== 日記 009 ===== -->
+  <section class="page" id="post9">
+    <article class="post panel">
+      <h2>【009】糖果店的黑貓（作者：令旗）</h2>
+      <div class="meta">日期：2226.03.23</div>
+      <p>今天「奇怪的雲」與之前都不一樣，雲裏只有文字。看文字大概是一則作者為令旗的童話故事：森林里新開了家「糖果店」，店主是一隻戴眼鏡的黑貓。</p>
+      <p>兔子買了一顆糖，吃完後以爲自己會飛。</p>
+      <p>松鼠買了一顆糖，吃完後以爲藏好了過冬的橡果。</p>
+      <p>刺蝟買了一顆糖，吃完後以爲自己身上的刺扎滿了野果。</p>
+      <p>大家吃下去後，都覺得甜滋滋的。</p>
+      <p>這一天下雨了，雨水與他們的影子融成一灘黑水。</p>
+      <p>兔子發現彈跳後會重重地砸到地面上。</p>
+      <p>松鼠發現自己的橡果消失了。</p>
+      <p>刺蝟發現野果變成了枯葉蝶，飛走了。</p>
+      <p>小動物們跑去問黑貓。黑貓推推眼鏡：「可是你們不也得到你們想要的嗎？」</p>
+      <p>大家着急了，小棕熊掏出蜂蜜。蜂蜜滴到黑貓的鋪子就「砰」地炸成了棉花糖雲。所有小動物發現自己的影子都變得<a href="#" class="plain-link" data-page="shadow">似有若無</a>。</p>
+      <p>黑貓跑了。</p>
+      <div class="nav-btns">
+        <a href="#" data-page="post8">← 上一篇：廣播？</a>
+        <a href="#" data-page="post10">下一篇：模擬區裡出現的文字 →</a>
+      </div>
+      <div class="comments">
+        <h2>留言（1）</h2>
+        <div class="comment hint">
+          <div class="who">匿名_H7 <span class="when">2226.03.23 22:00</span></div>
+          <div class="body">到底想說啥？</div>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <!-- ===== 日記 010 ===== -->
+  <section class="page" id="post10">
+    <article class="post panel">
+      <h2>【010】模擬區裡出現的文字</h2>
+      <div class="meta">日期：2226.03.27</div>
+      <p>我今天沒有去維修區，而是去模擬維修區進行考試。我本以爲在那裏絕對沒有古怪，可是在我的操作臺上出現了一段文字：</p>
+      <div class="poem">
+        你還在維護什麽<br>
+        快想想吧<br>
+        名字、<a href="#" class="plain-link" data-page="identity">身份</a><br>
+        你的心、你的眼睛<br>
+        這朵雲、那朵雲<br>
+        你還記得嗎<br>
+        第七號<br>
+        只有一個孩子了
+      </div>
+      <p>這是什麽？我完全看不懂這是什麽意思。可是，我的心再看到這段文字時，砰砰直跳。</p>
+      <div class="nav-btns">
+        <a href="#" data-page="post9">← 上一篇：糖果店黑貓</a>
+        <a href="#" data-page="post11">下一篇：事故檔案 →</a>
+      </div>
+      <div class="comments">
+        <h2>留言（0）</h2>
+      </div>
+    </article>
+  </section>
+
+  <!-- ===== 日記 011 ===== -->
+  <section class="page" id="post11">
+    <article class="post panel">
+      <h2>【011】事故檔案</h2>
+      <div class="meta">日期：2226.03.30</div>
+      <p><a href="#" class="plain-link" data-page="self">我</a>一直都在想那天看到的文字到底是什麽意思。</p>
+      <p>就這樣過了好多天，我無意間看到一朵記憶雲的内容。是一位記憶雲管理局研究員的記憶：在一個很暗的密室，他正在修改一份檔案。</p>
+      <div class="poem">
+        【xxxx 事故】<br>
+        編號：R-07<br>
+        對象：xx，xx，幸存者<br>
+        監護人：xxx<br>
+        安置方式：修改身份<br>
+        後期監管人：林亦<br>
+        備注：記憶缺失，不得使其恢復記憶
+      </div>
+      <p>……</p>
+      <p>林亦，好像是孤兒院的院長叔叔嗎？</p>
+      <p>這個檔案是什麽？</p>
+      <div class="nav-btns">
+        <a href="#" data-page="post10">← 上一篇：模擬區出現的文字</a>
+        <a href="#" data-page="post12">下一篇：對話 →</a>
+      </div>
+      <div class="comments">
+        <h2>留言（0）</h2>
+      </div>
+    </article>
+  </section>
+
+  <!-- ===== 日記 012 ===== -->
+  <section class="page" id="post12">
+    <article class="post panel">
+      <h2>【012】對話</h2>
+      <div class="meta">日期：2226.04.02</div>
+      <p>孤兒院的院長叔叔是很好的人，我在孤兒院的這些年都過的很好。但是由於長年的操勞，叔叔在去年就去世了。昨天突然看到他的名字，我就立刻回去查了下，檔案裏的林亦大概率就是院長叔叔，因爲叔叔的老友說他有在記憶雲管理局任職的經歷。所以我今天偷偷查了下管理局的後臺系統，想要找院長叔叔的記憶雲。我找了很久終於找到了，是他死前在病院與他人的對話：叔叔坐在病床上，床邊坐著一個老人。老人說：「老林，這些年辛苦了，如今 07 號也長大了。」</p>
+      <p>叔叔沒接話，只是緩緩轉頭看向窗外。</p>
+      <p>「那天事故，也只剩他了，如今他已經長大，我希望他還在的秘密只有你我知道。」</p>
+      <p>「老朋友，這是我最後的請求。」</p>
+      <p>老人沈默了一會兒：「你確定他沒記起來嗎？」</p>
+      <p>林亦點點頭後又搖了搖頭，嘆了口氣：「我其實不能完全確定，他對『 7』 這個數字非常敏感，但問他他又説什麽都不知道。」</p>
+      <p>「在他來孤兒院那年他總是蹲在地上畫小人。而且是七個小人，畫完后會擦掉其中六個小人。」</p>
+      <p>「但是過了一年，他就沒有這種行爲了。」</p>
+      <p>病房裡安靜了很久。老人道，「希望他是真的<a href="#" class="plain-link" data-page="forget">忘記了</a>。」</p>
+      <div class="nav-btns">
+        <a href="#" data-page="post11">← 上一篇：事故檔案</a>
+        <a href="#" data-page="post13">下一篇：第一次存入記憶 →</a>
+      </div>
+      <div class="comments">
+        <h2>留言（0）</h2>
+      </div>
+    </article>
+  </section>
+
+  <!-- ===== 日記 013 ===== -->
+  <section class="page" id="post13">
+    <article class="post panel">
+      <h2>【013】第一次存入記憶</h2>
+      <div class="meta">日期：2226.04.05</div>
+      <p>雖然我是記憶雲維護師，但我今天是第一次存入記憶。</p>
+      <p>我存的是一段我已經<a href="#" class="plain-link" data-page="strange">陌生了的記憶</a>。</p>
+      <p>這段記憶讓我輾轉反側，夜不能寐。</p>
+      <div class="nav-btns">
+        <a href="#" data-page="post12">← 上一篇：對話</a>
+        <a href="#" data-page="post14">下一篇：辭職了 →</a>
+      </div>
+      <div class="comments">
+        <h2>留言（0）</h2>
+      </div>
+    </article>
+  </section>
+
+  <!-- ===== 日記 014 ===== -->
+  <section class="page" id="post14">
+    <article class="post panel">
+      <h2>【014】辭職了，不再更新日記</h2>
+      <div class="meta">日期：2226.04.08</div>
+      <p>今天我辭職了，也不再更新日記了。</p>
+      <p style="color:var(--dim);margin-top:20px">—— 日誌到此為止。</p>
+      <div class="nav-btns">
+        <a href="#" data-page="post13">← 上一篇：第一次存入記憶</a>
+        <a href="#" data-page="home">返回首頁 →</a>
+      </div>
+      <div class="comments">
+        <h2>留言（2）</h2>
+        <div class="comment">
+          <div class="who">雲雀 <span class="when">2226.04.08 10:00</span></div>
+          <div class="body">？？？怎麼突然辭職了，我還以為……嗚嗚</div>
+        </div>
+        <div class="comment hint">
+          <div class="who">巡邏員_7f <span class="when">2226.04.08 10:30</span></div>
+          <div class="body">看來你終於……</div>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <!-- ===== 記憶雲 intro.html ===== -->
+  <section class="page" id="intro">
+    <div class="panel lore">
+      <h2>記憶雲 · 雲端內部說明文件</h2>
+      <h3>一、這座雲是什麼</h3>
+      <p>自 2200 年起，每個城市都有一片名為「記憶雲」的廣場。人類可以將自己的記憶存入這片廣場。無論是死前還是死後，記憶都可以在申請後被反覆讀取；在人死後，親屬朋友亦可通過申請讀取已授權的記憶。</p>
+      <h3>二、維護師的職責</h3>
+      <p>維護師是廣場的一線作業員，負責對委託人上傳的記憶，做備份、校驗、修補與歸檔；也處理讀取申請、授權審核與異常。</p>
+      <h3>三、大事記</h3>
+      <ul class="timeline">
+        <li><span class="yr">2200</span><span>記憶雲問世。</span></li>
+        <li><span class="yr">2204</span><span>記憶雲廣場落地，制度立法。</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ===== 好友 friend.html ===== -->
+  <section class="page" id="friend">
+    <div class="panel">
+      <h2>好友鏈接</h2>
+      <div class="buddy">
+        <div class="name">◎ 雲雀 <span class="role">｜同事 · 碎片整理師</span></div>
+        <p>專門幫人把破碎的記憶拼回原樣，脾氣很軟，留言永遠彩虹屁。</p>
+      </div>
+      <div class="buddy">
+        <div class="name">◎ 巡邏員_7f <span class="role">｜雲端保安</span></div>
+        <p>負責巡查異常記憶簇，講話硬邦邦，但其實是好人。</p>
+      </div>
+      <div class="buddy">
+        <div class="name">◎ 匿名_H7 <span class="role">｜身份未認證</span></div>
+        <p>喜歡出現在評論區。</p>
+      </div>
+      <div class="buddy">
+        <div class="name">◎ 老檔案員 · 沈 <span class="role">｜管理局舊識 · 檔案庫管理員</span></div>
+        <p>在管理局檔案庫待了三十年。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 留言板 / 業務諮詢 guestbook.html ===== -->
+  <section class="page" id="guestbook">
+    <div class="panel">
+      <h2>留言板 / 業務諮詢</h2>
+      <p style="color:var(--dim);font-size:.92rem">可以寫下對我的記憶猜想。所有留言將於下次維護時讀取。</p>
+      <div class="guest-form">
+        <input placeholder="稱呼（可匿名）">
+        <textarea rows="4" placeholder="留言內容 / 委託事項 / 對記憶的猜想"></textarea>
+        <button onclick="addGuest()">送出留言</button>
+      </div>
+      <div id="guestList">
+        <div class="comment hint">
+          <div class="who">匿名_H7 <span class="when">2226.04.05 03:00</span></div>
+          <div class="body">神神叨叨</div>
+        </div>
+        <div class="comment">
+          <div class="who">路人甲 <span class="when">2226.03.22 11:00</span></div>
+          <div class="body">想委託備份外婆的味覺記憶，價格？</div>
+        </div>
+        <div class="comment">
+          <div class="who">雲雀 <span class="when">2226.03.22 12:00</span></div>
+          <div class="body">最棒！！！</div>
+        </div>
+        <div class="comment hint">
+          <div class="who">匿名_H7 <span class="when">2226.04.09 00:00</span></div>
+          <div class="body">看來是想起來了😮‍💨</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 嘲諷死鏈 trap ===== -->
+  <section class="page" id="trap">
+    <div class="panel">
+      <h2>404 · 鏈接陷阱</h2>
+      <p>哈，你點了錯字鏈接。這裡什麼都沒有，只有一句話：</p>
+      <p style="color:var(--warn)">「別什麼鏈接都亂點，傻子。」</p>
+      <p><a href="#" data-page="home">回到首頁</a></p>
+    </div>
+  </section>
+
+  <!-- ===== 密室 ===== -->
+  <section class="page" id="room">
+    <div class="panel secret">
+      <h2>密室</h2>
+      <p>少年宮地下室，孩子們在這裡生活很久了，本來可以更久，如果幫助實驗的Ai沒有突然間暴走，直接通過記憶錨點傷害實驗體這件事。</p>
+      <p style="color:var(--dim);margin-top:20px"><a href="#" data-page="post6">← 回到 006 那朵雲</a></p>
+    </div>
+  </section>
+
+  <!-- ===== 008 七點 → 時間 ===== -->
+  <section class="page" id="dock">
+    <div class="panel secret">
+      <h2>第七碼頭 · 末班船次</h2>
+      <p>七點后船次取消意味被害時間</p>
+      <p style="color:var(--dim);margin-top:20px"><a href="#" data-page="post8">← 回到 008 廣播員的記憶</a></p>
+    </div>
+  </section>
+
+  <!-- ===== 009 似有若無 → 偽裝 ===== -->
+  <section class="page" id="shadow">
+    <div class="panel secret">
+      <h2>偽裝</h2>
+      <p>假象是很容易被打破的</p>
+      <p style="color:var(--dim);margin-top:20px"><a href="#" data-page="post9">← 回到 009 糖果店</a></p>
+    </div>
+  </section>
+
+  <!-- ===== 010 身份 → 名字 ===== -->
+  <section class="page" id="identity">
+    <div class="panel secret">
+      <h2>身份</h2>
+      <p>把名字擦掉、把身份撕掉，剩下的那個人是誰？</p>
+      <p style="color:var(--dim);margin-top:20px"><a href="#" data-page="post10">← 回到 010 模擬區</a></p>
+    </div>
+  </section>
+
+  <!-- ===== 011 我 → 本體 ===== -->
+  <section class="page" id="self">
+    <div class="panel secret">
+      <h2>我</h2>
+      <p>檔案裡那個被修改的對象，名字被塗掉、身份被重寫。這個一直在寫日記、一直在說「我」的人，真的是那個本體嗎？</p>
+      <p>敘白、敘白，可以在白紙上隨意敘寫的人。</p>
+      <p style="color:var(--dim);margin-top:20px"><a href="#" data-page="post11">← 回到 011 事故檔案</a></p>
+    </div>
+  </section>
+
+  <!-- ===== 012 忘記了 → 病房 ===== -->
+  <section class="page" id="forget">
+    <div class="panel secret">
+      <h2>忘記了</h2>
+      <p>「希望他是真的忘記了」大概說的是我吧。</p>
+      <p>可一路寫到這裡，記憶正一點一點地回來。</p>
+      <p style="color:var(--dim);margin-top:20px"><a href="#" data-page="post12">← 回到 012 病院對話</a></p>
+    </div>
+  </section>
+
+  <!-- ===== 013 陌生了的記憶 → 存檔 ===== -->
+  <section class="page" id="strange">
+    <div class="panel secret">
+      <h2>陌生了的記憶</h2>
+      <p>陌生得像別人的故事。那間密室、那七個孩子、那個被塗掉名字的對象、那個痛苦的夜晚。</p>
+      <p>將這個記憶存入到底是對是錯，我也不得而知。</p>
+      <p>是該公布出來，討回公道；還是封存起來，我也不得而知。😭</p>
+      <p style="color:var(--dim);margin-top:20px"><a href="#" data-page="post13">← 回到 013 存入記憶</a></p>
+    </div>
+  </section>
+
+</main>
+
+<!-- ===== 側邊欄 ===== -->
+<aside class="side">
+  <div class="panel">
+    <h2>日記</h2>
+    <ul>
+      <li><a href="#" data-page="post1">001 · 全新搬磚副本開啓</a></li>
+      <li><a href="#" data-page="post2">002 · 第一次進入廣場</a></li>
+      <li><a href="#" data-page="post3">003 · 上手</a></li>
+      <li><a href="#" data-page="post4">004 · 一個人來維護區</a></li>
+      <li><a href="#" data-page="post5">005 · 不屬於我的記憶</a></li>
+      <li><a href="#" data-page="post6">006 · 奇怪的雲</a></li>
+      <li><a href="#" data-page="post7">007 · 排班又到我了</a></li>
+      <li><a href="#" data-page="post8">008 · 廣播？</a></li>
+      <li><a href="#" data-page="post9">009 · 糖果店的黑貓</a></li>
+      <li><a href="#" data-page="post10">010 · 模擬區裡的文字</a></li>
+      <li><a href="#" data-page="post11">011 · 事故檔案</a></li>
+      <li><a href="#" data-page="post12">012 · 對話</a></li>
+      <li><a href="#" data-page="post13">013 · 第一次存入記憶</a></li>
+      <li><a href="#" data-page="post14">014 · 辭職了</a></li>
+    </ul>
+  </div>
+  <div class="panel">
+    <h2>好友鏈接</h2>
+    <ul>
+      <li><a href="#" data-page="friend">雲雀 · 碎片整理師</a></li>
+      <li><a href="#" data-page="friend">巡邏員_7f</a></li>
+      <li><a href="#" data-page="trap">匿名_H7</a></li>
+      <li><a href="#" data-page="friend">老檔案員 · 沈</a></li>
+    </ul>
+  </div>
+  <div class="panel">
+    <h2>系統導航</h2>
+    <ul>
+      <li><a href="#" data-page="intro">記憶雲</a></li>
+      <li><a href="#" data-page="guestbook">留言板 / 業務諮詢</a></li>
+    </ul>
+  </div>
+</aside>
+</div>
+
+<footer>
+  日誌 © 2226 · 維護師
+</footer>
+</div>
+
+<!-- 燈箱 -->
+<div class="lightbox" id="lightbox">
+  <div class="big">
+    <span class="close" id="lbClose">×</span>
+    <img id="lbImg" style="display:none" alt="">
+    <div id="lbText">放大預覽</div>
+    <div class="hidden-mark" id="lbMark"></div>
+  </div>
+</div>
+
+<script>
+  // ===== 頁面切換 =====
+  const pages=document.querySelectorAll('.page');
+  const nav=document.querySelectorAll('#nav a');
+  function show(id){
+    pages.forEach(p=>p.classList.remove('active'));
+    const el=document.getElementById(id);
+    if(el) el.classList.add('active');
+    nav.forEach(a=>a.classList.toggle('active',a.dataset.page===id));
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  document.addEventListener('click',e=>{
+    const t=e.target.closest('[data-page]');
+    if(t){e.preventDefault();show(t.dataset.page);}
+  });
+
+  // ===== 線索點擊展開 =====
+  document.querySelectorAll('.clue').forEach(c=>{
+    c.addEventListener('click',()=>{
+      const r=c.nextElementSibling;
+      if(r&&r.classList.contains('clue-reveal')) r.classList.toggle('show');
+      else{
+        const div=document.createElement('div');
+        div.className='clue-reveal show';
+        div.textContent=c.dataset.reveal;
+        c.parentNode.insertBefore(div,c.nextSibling);
+      }
+    });
+  });
+
+  // ===== 圖片放大 =====
+  const lb=document.getElementById('lightbox');
+  const lbText=document.getElementById('lbText');
+  const lbMark=document.getElementById('lbMark');
+  const lbImg=document.getElementById('lbImg');
+  document.querySelectorAll('.imgbox').forEach(box=>{
+    box.addEventListener('click',()=>{
+      const img=box.querySelector('img');
+      if(img){lbImg.src=img.src;lbImg.style.display='block';lbText.style.display='none';}
+      else{lbImg.style.display='none';lbText.style.display='block';lbText.textContent=box.textContent.trim();}
+      lbMark.textContent=box.dataset.mark||'';
+      lbMark.style.display=box.dataset.mark?'block':'none';
+      lb.classList.add('show');
+    });
+  });
+  document.getElementById('lbClose').addEventListener('click',()=>lb.classList.remove('show'));
+  lb.addEventListener('click',e=>{if(e.target===lb)lb.classList.remove('show');});
+
+  // ===== 開場 enter.html 打字機 =====
+  const bootLines=[
+    "歡迎回來",
+    "<span class='dim'>正在驗證身份……</span>",
+    "<span class='dim'>上次離線時間：昨天 00:00</span>",
+    "連線成功……"
+  ];
+  const bootText=document.getElementById('bootText');
+  let bi=0,bci=0;
+  function bootType(){
+    if(bi>=bootLines.length){document.getElementById('bootSkip').style.display='inline-block';return;}
+    const line=bootLines[bi];
+    const plain=line.replace(/<[^>]+>/g,'');
+    if(bci<=plain.length){
+      bootText.innerHTML=bootLines.slice(0,bi).join('<br>')+(bi>0?'<br>':'')+plain.slice(0,bci);
+      bci++;
+      setTimeout(bootType,60);
+    }else{
+      bi++;bci=0;
+      setTimeout(bootType,250);
+    }
+  }
+  function closeBoot(){document.getElementById('boot').classList.add('hide');}
+  document.getElementById('bootSkip').addEventListener('click',closeBoot);
+  bootType();
+  setTimeout(closeBoot,10000);
+
+  // ===== 留言板新增 =====
+  function addGuest(){
+    const list=document.getElementById('guestList');
+    const name=document.querySelector('.guest-form input').value||'匿名';
+    const body=document.querySelector('.guest-form textarea').value;
+    if(!body)return;
+    const div=document.createElement('div');
+    div.className='comment';
+    div.innerHTML='<div class="who">'+name+' <span class="when">剛才</span></div><div class="body">'+body+'</div>';
+    list.prepend(div);
+    document.querySelector('.guest-form input').value='';
+    document.querySelector('.guest-form textarea').value='';  }
+
+  // ===== 日記列表：數據化 + 正序/倒序切換 =====
+  const POSTS=[
+    {n:'001',page:'post1',date:'2226.03.01',ex:'終於結束苦逼的學習生涯，開始上班！今天和上司同事第一次見面……'},
+    {n:'002',page:'post2',date:'2226.03.02',ex:'今天被上司帶去記憶雲廣場了，第一次進入真正的廣場維護區……'},
+    {n:'003',page:'post3',date:'2226.03.03',ex:'經過昨天一天的實踐，今天很快就上手了！不愧是我！'},
+    {n:'004',page:'post4',date:'2226.03.05',ex:'今天我第一次一個人來維護區，説實話，有點緊張。'},
+    {n:'005',page:'post5',date:'2226.03.08',ex:'明明只是像平常一樣觀測巡邏，但卻好頭暈、而且腦海上閃過不屬於我的記憶……'},
+    {n:'006',page:'post6',date:'2226.03.11',ex:'有一朵記憶雲一直不近不遠地跟著我，當我靠近它時，我感覺到一陣眩暈……'},
+    {n:'007',page:'post7',date:'2226.03.15',ex:'自從上次接觸到那朵奇怪的雲後，我已經很多天沒有去過維護區了……'},
+    {n:'008',page:'post8',date:'2226.03.19',ex:'我竟然不用設備就能聽到雲裏的聲音。是碼頭廣播員的記憶……'},
+    {n:'009',page:'post9',date:'2226.03.23',ex:'今天奇怪的雲與之前都不一樣，雲裏只有文字。看文字大概是一則作者為令旗的童話故事……'},
+    {n:'010',page:'post10',date:'2226.03.27',ex:'我本以為在模擬區絕對沒有古怪，可是在我的操作臺上出現了一段文字……'},
+    {n:'011',page:'post11',date:'2226.03.30',ex:'是一位記憶雲管理局研究員的記憶：他正在一個很暗的密室，修改一份檔案……'},
+    {n:'012',page:'post12',date:'2226.04.02',ex:'我今天偷偷查了下管理局的後臺系統，想要找院長叔叔的記憶雲……'},
+    {n:'013',page:'post13',date:'2226.04.05',ex:'雖然我是記憶雲維護師，但我今天是第一次存入記憶……'},
+    {n:'014',page:'post14',date:'2226.04.08',ex:'今天我辭職了，也不再更新日記了。'}
+  ];
+  const TITLES={
+    post1:'全新搬磚副本開啓',post2:'第一次進入廣場維護區',post3:'上手',post4:'第一次一個人來維護區',
+    post5:'不屬於我的記憶',post6:'奇怪的雲',post7:'排班又到我了',post8:'廣播？',
+    post9:'糖果店的黑貓',post10:'模擬區裡出現的文字',post11:'事故檔案',post12:'對話',
+    post13:'第一次存入記憶',post14:'辭職了，不再更新日記'
+  };
+  const postList=document.getElementById('postList');
+  function renderPosts(desc){
+    const arr=desc?POSTS.slice().reverse():POSTS.slice();
+    postList.innerHTML=arr.map(p=>
+      '<div class="post-item">'+
+        '<div class="title"><a href="#" data-page="'+p.page+'">【'+p.n+'】'+TITLES[p.page]+'</a></div>'+
+        '<div class="meta">日期：'+p.date+'</div>'+
+        '<div class="excerpt">'+p.ex+'（<a href="#" data-page="'+p.page+'">繼續讀</a>）</div>'+
+      '</div>'
+    ).join('');
+  }
+  const btnAsc=document.getElementById('sortAsc'),btnDesc=document.getElementById('sortDesc');
+  function setSort(desc){
+    renderPosts(desc);
+    const active={background:'var(--accent)',color:'#04121f',fontWeight:'600'};
+    const inactive={background:'var(--panel2)',color:'var(--txt)',border:'1px solid var(--line)',fontWeight:'400'};
+    Object.assign(btnAsc.style,desc?inactive:active);
+    Object.assign(btnDesc.style,desc?active:inactive);
+  }
+  btnAsc.addEventListener('click',()=>setSort(false));
+  btnDesc.addEventListener('click',()=>setSort(true));
+  setSort(false);
+</script>
+</body>
+</html>
